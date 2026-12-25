@@ -405,6 +405,8 @@ ireclaim(int dev)
 static uint
 bmap(struct inode *ip, uint bn)
 {
+
+  // Direct addressed blocks
   uint addr, *a;
   struct buf *bp;
 
@@ -419,6 +421,8 @@ bmap(struct inode *ip, uint bn)
   }
   bn -= NDIRECT;
 
+
+  // Singly-indirect addressed blocks
   if(bn < NINDIRECT){
     // Load indirect block, allocating if necessary.
     if((addr = ip->addrs[NDIRECT]) == 0){
@@ -437,6 +441,49 @@ bmap(struct inode *ip, uint bn)
       }
     }
     brelse(bp);
+    return addr;
+  }
+  bn -= NINDIRECT;
+
+
+  //Doubly-indirect blocks
+  
+  if(bn < NINDIRECT * NINDIRECT){
+    uint idx1 = bn / NINDIRECT;
+    uint idx2 = bn % NINDIRECT;
+    if(ip->addrs[NDIRECT + 1] == 0){
+      addr = balloc(ip->dev);
+      if(addr == 0)
+      return 0;
+      ip->addrs[NDIRECT + 1] = addr;
+    }
+    struct buf *bp1 = bread(ip->dev, ip->addrs[NDIRECT + 1]);
+    uint *a1 = (uint*)bp1->data;
+
+
+    if(a1[idx1] == 0){
+      a1[idx1] = balloc(ip->dev);
+      if(a1[idx1]){
+        log_write(bp1);
+      }
+    }
+    struct buf *bp2 = 0;
+    uint *a2 = 0;
+    addr = 0;
+    if(a1[idx1] != 0){
+      bp2 = bread(ip->dev, a1[idx1]);
+      a2 = (uint*)bp2->data;
+
+      if((addr = a2[idx2]) == 0){
+        addr = balloc(ip->dev);
+        if(addr){
+          a2[idx2] = addr;
+          log_write(bp2);
+        }
+      }
+      brelse(bp2);
+    }
+    brelse(bp1);
     return addr;
   }
 
