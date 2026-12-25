@@ -150,7 +150,7 @@ void printtree(pagetable_t pagetable, int level,uint64 va){
     for (int j=0;j<3-level;j++){
           printf(" .."); 
     }    
-      printf("%p\n",(void*)va_next);
+      printf("%p: pte %p pa %p\n",(void*)va_next,(void*)pte,(void*)PTE2PA(pte));
       if ((pte & (PTE_R|PTE_W|PTE_X))==0){
         printtree((pagetable_t)PTE2PA(pte),level-1,va_next);
       }
